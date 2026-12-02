@@ -96,3 +96,29 @@ def test_ignore_with_path_pattern():
         # Only foo/bar should be ignored, baz/bar should be cleaned
         assert (directory / 'foo' / 'bar' / 'test.pyc').exists()
         assert not (directory / 'baz' / 'bar' / 'test.pyc').exists()
+
+
+def test_delete_temp_bytecode_files():
+    """
+    Does descend_and_clean delete temporary bytecode files with numeric
+    extensions (e.g. ``foo.cpython-312.pyc.140234829184720``) and allow
+    the enclosing ``__pycache__`` directory to be removed?
+    """
+    args = Namespace(dry_run=False, ignore=[])
+    pyclean.main.Runner.configure(args)
+
+    with TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        pycache = directory / '__pycache__'
+        pycache.mkdir()
+        (pycache / 'mod.cpython-312.pyc.140234829184720').write_bytes(b'tmp')
+        (pycache / 'old.pyo.987654321').write_bytes(b'tmp')
+        (directory / 'keep.pyc.bak').write_text('not a numeric temp file')
+        (directory / 'keep.py.12345').write_text('not bytecode')
+
+        descend_and_clean(directory, BYTECODE_FILES, BYTECODE_DIRS)
+
+        assert not pycache.exists()
+        assert (directory / 'keep.pyc.bak').exists()
+        assert (directory / 'keep.py.12345').exists()
+
