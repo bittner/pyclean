@@ -7,11 +7,63 @@
 import argparse
 import logging
 import shutil
+import sys
 
 from . import __version__
 from . import main as main_module
 
 log = logging.getLogger(__name__)
+
+
+def _normalize_debris_argv(argv, debris_choices):
+    """
+    Prevent greedy ``-d/--debris`` (``nargs='*'``) from swallowing positional
+    ``directory`` arguments such as ``pyclean -d all ./`` or ``pyclean -d ./``.
+    """
+    choice_set = set(debris_choices)
+    value_flags = {'-e', '--erase', '-i', '--ignore'}
+    result = []
+    deferred_bare_debris = []
+    has_positional = False
+    i = 0
+    n = len(argv)
+
+    while i < n:
+        token = argv[i]
+        if token == '--':
+            result.extend(argv[i:])
+            break
+        if token in ('-d', '--debris'):
+            j = i + 1
+            topics = []
+            while j < n and argv[j] in choice_set:
+                topics.append(argv[j])
+                j += 1
+            has_following_non_flag = j < n and not argv[j].startswith('-')
+            if has_following_non_flag and ('all' in topics or not has_positional):
+                if topics:
+                    result.extend(f'{token}={topic}' for topic in topics)
+                else:
+                    deferred_bare_debris.append(token)
+            else:
+                result.append(token)
+                result.extend(topics)
+            i = j
+            continue
+        if token in value_flags:
+            result.append(token)
+            i += 1
+            while i < n and not argv[i].startswith('-'):
+                result.append(argv[i])
+                i += 1
+            continue
+        if not token.startswith('-'):
+            has_positional = True
+        result.append(token)
+        i += 1
+
+    result.extend(deferred_bare_debris)
+    return result
 
 
 def parse_arguments():
@@ -118,7 +170,7 @@ def parse_arguments():
         help='assume yes as answer for interactive questions',
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(_normalize_debris_argv(sys.argv[1:], debris_choices))
     init_logging(args)
 
     if args.git_clean and not shutil.which('git'):
