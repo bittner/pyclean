@@ -205,6 +205,64 @@ def test_debris_invalid_args():
 
 
 @pytest.mark.parametrize(
+    ('argv', 'expected_dir', 'expected_debris'),
+    [
+        (
+            ('pyclean', '-d', 'all', './'),
+            ['./'],
+            [
+                'cache',
+                'coverage',
+                'package',
+                'pytest',
+                'ruff',
+                'complexipy',
+                'jupyter',
+                'mypy',
+                'pyright',
+                'tox',
+            ],
+        ),
+        (
+            ('pyclean', '--debris', 'all', './', '-v'),
+            ['./'],
+            [
+                'cache',
+                'coverage',
+                'package',
+                'pytest',
+                'ruff',
+                'complexipy',
+                'jupyter',
+                'mypy',
+                'pyright',
+                'tox',
+            ],
+        ),
+        (
+            ('pyclean', '-d', 'cache', 'pytest', './'),
+            ['./'],
+            ['cache', 'pytest'],
+        ),
+        (
+            ('pyclean', '-d', './'),
+            ['./'],
+            ['cache', 'coverage', 'package', 'pytest', 'ruff'],
+        ),
+    ],
+)
+def test_debris_before_directory(argv, expected_dir, expected_debris):
+    """
+    Does calling `pyclean -d ... <directory>` preserve the positional directory?
+    """
+    with ArgvContext(*argv):
+        args = pyclean.cli.parse_arguments()
+
+    assert args.directory == expected_dir
+    assert args.debris == expected_debris
+
+
+@pytest.mark.parametrize(
     ('cli_args', 'erase_result'),
     [
         (['--erase', 'foo'], ['foo']),
